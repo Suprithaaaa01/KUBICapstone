@@ -11,8 +11,8 @@ import {
   readLoan,
   recordReceipt,
   type LoanView,
-} from "../lib/chain";
-import { coverageLabel, postReceipt, reconcile, stressCase } from "../lib/demo.mjs";
+} from "../../lib/chain";
+import { coverageLabel, postReceipt, reconcile, stressCase } from "../../lib/demo.mjs";
 import {
   dollarsToBase,
   formatReturn,
@@ -20,7 +20,7 @@ import {
   holderPayout,
   splitCollected,
   termsFromPrincipalDollars,
-} from "../lib/waterfall.mjs";
+} from "../../lib/waterfall.mjs";
 
 const TERMS = termsFromPrincipalDollars(100_000);
 const DUE = 108_000;
