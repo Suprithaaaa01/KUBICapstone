@@ -12,8 +12,11 @@ contract HarvestLoanTest is Test {
     address internal farmer = makeAddr("farmer");
     address internal alice = makeAddr("alice");
     address internal bob = makeAddr("bob");
+    address internal carol = makeAddr("carol");
+    address internal dave = makeAddr("dave");
     address internal platform = makeAddr("platform");
 
+    bytes32 internal constant AGREEMENT = keccak256("signed-agreement-v1");
     uint256 internal constant UNIT = 100e6;
     uint256 internal constant FIRST_CAP = 105e6;
     uint256 internal constant SECOND_CAP = 120e6;
@@ -23,6 +26,8 @@ contract HarvestLoanTest is Test {
         loans = new HarvestLoan();
         usd.mint(alice, 1_000_000e6);
         usd.mint(bob, 1_000_000e6);
+        usd.mint(carol, 1_000_000e6);
+        usd.mint(dave, 1_000_000e6);
         usd.mint(platform, 1_000_000e6);
 
         vm.prank(farmer);
@@ -35,8 +40,15 @@ contract HarvestLoanTest is Test {
             SECOND_CAP,
             uint64(block.timestamp + 30 days),
             uint64(block.timestamp + 365 days),
+            AGREEMENT,
             "Rent land and buy seed"
         );
+    }
+
+    function _fundFrom(address who, bool paidFirst, uint256 units) internal {
+        _approve(who, units * UNIT);
+        vm.prank(who);
+        loans.fund(1, paidFirst, units, "local");
     }
 
     function _approve(address who, uint256 amount) internal {
@@ -236,5 +248,100 @@ contract HarvestLoanTest is Test {
         vm.expectRevert(HarvestLoan.SettleNotAllowed.selector);
         vm.prank(alice);
         loans.settle(1);
+    }
+
+    function test_agreementHashIsStoredAndChangesTheTermsHash() public {
+        (,,,,,,,,, bytes32 termsHash,) = loans.terms(1);
+        assertEq(loans.agreementHash(1), AGREEMENT);
+
+        vm.prank(farmer);
+        uint256 second = loans.open(
+            address(usd),
+            UNIT,
+            800,
+            200,
+            FIRST_CAP,
+            SECOND_CAP,
+            uint64(block.timestamp + 30 days),
+            uint64(block.timestamp + 365 days),
+            keccak256("a-different-agreement"),
+            "Rent land and buy seed"
+        );
+        (,,,,,,,,, bytes32 otherTermsHash,) = loans.terms(second);
+        assertTrue(termsHash != otherTermsHash);
+    }
+
+    function test_openRejectsAnEmptyAgreementHash() public {
+        vm.expectRevert(HarvestLoan.BadTerms.selector);
+        vm.prank(farmer);
+        loans.open(
+            address(usd),
+            UNIT,
+            800,
+            200,
+            FIRST_CAP,
+            SECOND_CAP,
+            uint64(block.timestamp + 30 days),
+            uint64(block.timestamp + 365 days),
+            bytes32(0),
+            "Rent land and buy seed"
+        );
+    }
+
+    /// The junior pool is $6,000.000001, which does not split evenly. Every unit of it must still be paid.
+    function test_unevenPoolLeavesNoDust() public {
+        _fundFrom(alice, true, 800);
+        _fundFrom(bob, false, 100);
+        _fundFrom(carol, false, 60);
+        _fundFrom(dave, false, 40);
+        _repayAndSettle(90_000e6 + 1);
+
+        vm.prank(alice);
+        loans.claim(1);
+        vm.prank(bob);
+        loans.claim(1);
+        vm.prank(carol);
+        loans.claim(1);
+        vm.prank(dave);
+        loans.claim(1);
+
+        uint256 juniorPaid = (usd.balanceOf(bob) - (1_000_000e6 - 100 * UNIT))
+            + (usd.balanceOf(carol) - (1_000_000e6 - 60 * UNIT)) + (usd.balanceOf(dave) - (1_000_000e6 - 40 * UNIT));
+        assertEq(juniorPaid, 6_000e6 + 1);
+        assertEq(usd.balanceOf(address(loans)), 0);
+    }
+
+    /// For any receipt and any split of units, holders are paid exactly what the waterfall allows and
+    /// the contract holds nothing afterwards.
+    function testFuzz_claimsPayExactlyWhatWasCollected(uint256 receipt, uint256 firstSplit, uint256 secondSplit) public {
+        receipt = bound(receipt, 1, 120_000e6);
+        firstSplit = bound(firstSplit, 1, 799);
+        secondSplit = bound(secondSplit, 1, 199);
+
+        _fundFrom(alice, true, firstSplit);
+        _fundFrom(dave, true, 800 - firstSplit);
+        _fundFrom(bob, false, secondSplit);
+        _fundFrom(carol, false, 200 - secondSplit);
+        _repayAndSettle(receipt);
+
+        uint256 due = 108_000e6;
+        uint256 accepted = receipt > due ? due : receipt;
+
+        address[4] memory holders = [alice, bob, carol, dave];
+        uint256 before = 0;
+        for (uint256 i = 0; i < holders.length; i++) {
+            before += usd.balanceOf(holders[i]);
+        }
+        for (uint256 i = 0; i < holders.length; i++) {
+            vm.prank(holders[i]);
+            loans.claim(1);
+        }
+        uint256 afterClaims = 0;
+        for (uint256 i = 0; i < holders.length; i++) {
+            afterClaims += usd.balanceOf(holders[i]);
+        }
+
+        assertEq(afterClaims - before, accepted);
+        assertEq(usd.balanceOf(address(loans)), 0);
     }
 }

@@ -56,6 +56,12 @@ contract HarvestLoan {
         uint256 firstPool;
         uint256 secondPool;
         bytes32 termsHash;
+        bytes32 agreementHash;
+        // Set at close. A claim takes its share of what is left, so the last claim takes the remainder.
+        uint256 firstPoolLeft;
+        uint256 secondPoolLeft;
+        uint256 firstUnitsLeft;
+        uint256 secondUnitsLeft;
         Phase phase;
         string purpose;
     }
@@ -104,9 +110,11 @@ contract HarvestLoan {
         uint256 secondCapPerUnit,
         uint64 fundBy,
         uint64 dueAt,
+        bytes32 agreement,
         string calldata purpose
     ) external returns (uint256 id) {
         if (asset == address(0) || unit == 0 || firstTarget == 0 || secondTarget == 0) revert BadTerms();
+        if (agreement == bytes32(0)) revert BadTerms();
         if (firstCapPerUnit < unit || secondCapPerUnit < unit) revert BadTerms();
         if (fundBy <= block.timestamp || dueAt <= fundBy) revert BadTerms();
         if (bytes(purpose).length == 0 || bytes(purpose).length > 180) revert BadTerms();
@@ -123,6 +131,7 @@ contract HarvestLoan {
         loan.fundBy = fundBy;
         loan.dueAt = dueAt;
         loan.phase = Phase.Funding;
+        loan.agreementHash = agreement;
         loan.purpose = purpose;
         loan.termsHash = keccak256(
             abi.encode(
@@ -135,6 +144,7 @@ contract HarvestLoan {
                 secondCapPerUnit,
                 fundBy,
                 dueAt,
+                agreement,
                 keccak256(bytes(purpose)),
                 keccak256("senior-interest-before-junior-principal")
             )
@@ -236,6 +246,10 @@ contract HarvestLoan {
         (uint256 firstPool, uint256 secondPool,) = _pools(loan, loan.repaid);
         loan.firstPool = firstPool;
         loan.secondPool = secondPool;
+        loan.firstPoolLeft = firstPool;
+        loan.secondPoolLeft = secondPool;
+        loan.firstUnitsLeft = loan.firstFilled;
+        loan.secondUnitsLeft = loan.secondFilled;
         loan.phase = Phase.Settled;
 
         uint256 due = _due(loan);
@@ -243,9 +257,10 @@ contract HarvestLoan {
         emit LoanSettled(id, firstPool, secondPool, stillOwed);
     }
 
-    /// @notice One payout per holder, from the closed totals. Integer division.
-    ///         With the demo's 800 and 200 units and 6-decimal dollars, every
-    ///         whole dollar divides evenly, so no dust is left behind.
+    /// @notice One payout per holder, from the closed totals.
+    ///         Rounding rule: a holder gets their units' share of the pool that is
+    ///         left, rounded down. The last holder in each class to claim gets the
+    ///         exact remainder. Every unit of cash is paid and none is left behind.
     function claim(uint256 id) external {
         Loan storage loan = _loan(id);
         if (loan.phase != Phase.Settled) revert WrongPhase();
@@ -254,11 +269,17 @@ contract HarvestLoan {
         uint256 firstUnits = firstUnitsOf[id][msg.sender];
         uint256 secondUnits = secondUnitsOf[id][msg.sender];
         uint256 amount = 0;
-        if (firstUnits > 0 && loan.firstPool > 0) {
-            amount += firstUnits * loan.firstPool / loan.firstFilled;
+        if (firstUnits > 0) {
+            uint256 share = firstUnits * loan.firstPoolLeft / loan.firstUnitsLeft;
+            loan.firstPoolLeft -= share;
+            loan.firstUnitsLeft -= firstUnits;
+            amount += share;
         }
-        if (secondUnits > 0 && loan.secondPool > 0) {
-            amount += secondUnits * loan.secondPool / loan.secondFilled;
+        if (secondUnits > 0) {
+            uint256 share = secondUnits * loan.secondPoolLeft / loan.secondUnitsLeft;
+            loan.secondPoolLeft -= share;
+            loan.secondUnitsLeft -= secondUnits;
+            amount += share;
         }
 
         paidOut[id][msg.sender] = true;
@@ -365,6 +386,11 @@ contract HarvestLoan {
             loan.termsHash,
             loan.purpose
         );
+    }
+
+    /// @notice Fingerprint of the signed loan agreement. It is also part of the terms hash.
+    function agreementHash(uint256 id) external view returns (bytes32) {
+        return _loan(id).agreementHash;
     }
 
     function state(uint256 id)

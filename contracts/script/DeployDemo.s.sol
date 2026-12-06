@@ -20,6 +20,8 @@ contract DeployDemo is Script {
             120e6,
             uint64(block.timestamp + 30 days),
             uint64(block.timestamp + 365 days),
+            // Stands in for the hash of the signed loan agreement.
+            keccak256("LOAN-0001 demo agreement v1"),
             "Rent land and buy seed"
         );
         usd.mint(0x70997970C51812dc3A010C7d01b50e0d17dc79C8, 2_000_000e6);

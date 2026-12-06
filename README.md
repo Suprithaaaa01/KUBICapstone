@@ -54,9 +54,9 @@ Out of scope: live money, AI scoring, secondary trading, investor eligibility ac
 
 ## Contract
 
-`contracts/src/HarvestLoan.sol` is the one program. It stores the terms hash, who bought which class, and the receipts. Deposits sit in the contract until both classes fill, then the principal goes to the farmer. A passed deadline refunds depositors and creates no debt. `preview` is the same waterfall the slider uses.
+`contracts/src/HarvestLoan.sol` is the one program. It stores the terms hash, a fingerprint of the signed loan agreement (`agreementHash`, a placeholder in the demo), who bought which class, and the receipts. Deposits sit in the contract until both classes fill, then the principal goes to the farmer. A passed deadline refunds depositors and creates no debt. `preview` is the same waterfall the slider uses.
 
-Rounding: payouts are `units × class pool / class units`, in 6-decimal units. For this 800 / 200 loan, every whole dollar divides evenly, so the acceptance table leaves no dust.
+Rounding: a holder is paid `units × pool left / units left` for their class, rounded down, in 6-decimal units. The last holder in a class to claim gets the exact remainder, so every unit of cash is paid and none is left in the contract. For this 800 / 200 loan every whole dollar divides evenly, so the order of claims does not change anyone's payout. A fuzz test checks this for any receipt amount and any split of units.
 
 ```bash
 cd contracts
