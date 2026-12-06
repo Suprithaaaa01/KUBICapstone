@@ -1,6 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  closeAndPay,
+  explainChainError,
+  fillRemaining,
+  fundUnits,
+  markDueDate,
+  passFundingDeadline,
+  readLoan,
+  recordReceipt,
+  type LoanView,
+} from "../lib/chain";
 import { coverageLabel, postReceipt, reconcile, stressCase } from "../lib/demo.mjs";
 import {
   dollarsToBase,
@@ -71,6 +82,14 @@ export function Demo() {
   const [receiptAmount, setReceiptAmount] = useState("60000");
   const [receiptId, setReceiptId] = useState("harvest-1");
   const [error, setError] = useState("");
+  const [link, setLink] = useState<"checking" | "on" | "off">("checking");
+  const [busy, setBusy] = useState(false);
+  const [loanAddress, setLoanAddress] = useState("");
+  const [fundBy, setFundBy] = useState(0n);
+  const [timestamp, setTimestamp] = useState(0n);
+  const [farmerCash, setFarmerCash] = useState(0n);
+  const [audit, setAudit] = useState<ReturnType<typeof reconcile> | null>(null);
+  const refreshRef = useRef<() => Promise<LoanView | null>>(async () => null);
 
   const cropReceipts = whole(farm.cropReceipts);
   const cashOnDate = whole(farm.cashOnDate);
@@ -79,10 +98,12 @@ export function Demo() {
     Number.isInteger(cashOnDate) ? cashOnDate : 0,
     stress,
   );
-  const books = reconcile({ filledFirst, filledSecond, released, cancelled, receipts, closed });
+  const localBooks = reconcile({ filledFirst, filledSecond, released, cancelled, receipts, closed });
+  const books = audit ?? localBooks;
   const accepted = books.accepted;
   const liveSplit = splitCollected(TERMS, dollarsToBase(accepted));
   const previewSplit = splitCollected(TERMS, dollarsToBase(preview));
+  const daysLeft = fundBy > timestamp ? Math.max(0, Math.ceil(Number(fundBy - timestamp) / 86400)) : link === "on" ? 0 : 30;
   const yourUnits = tranche === "first" ? yourFirst : yourSecond;
   const typedUnits = Number.isInteger(units) && units > 0 ? units : 0;
   const previewUnits = yourUnits > 0 ? yourUnits : typedUnits;
@@ -106,12 +127,61 @@ export function Demo() {
     Number.isInteger(cashOnDate) &&
     cashOnDate >= 0;
 
+  function applyView(view: LoanView | null) {
+    if (!view) {
+      setLink("off");
+      setAudit(null);
+      return null;
+    }
+    setLink("on");
+    setLoanAddress(view.loan);
+    setFilledFirst(view.firstFilled);
+    setFilledSecond(view.secondFilled);
+    setYourFirst(view.yourFirst);
+    setYourSecond(view.yourSecond);
+    setReleased(view.phase === 1 || view.phase === 3);
+    setCancelled(view.phase === 2);
+    setClosed(view.phase === 3);
+    setDuePassed(view.status === 2);
+    setReceipts(view.receipts);
+    setFundBy(view.fundBy);
+    setTimestamp(view.timestamp);
+    setFarmerCash(view.farmerCash);
+    const heldCollections = view.accepted - view.claimed;
+    setAudit({
+      deposits: view.deposits,
+      disbursed: view.disbursed,
+      refunded: view.refunded,
+      heldDeposits: view.heldDeposits,
+      gross: view.gross,
+      returned: view.returned,
+      accepted: view.accepted,
+      distributed: view.claimed,
+      heldCollections,
+      depositsBalance: view.deposits === view.disbursed + view.refunded + view.heldDeposits,
+      collectionsBalance: view.gross === view.claimed + view.returned + heldCollections,
+    });
+    return view;
+  }
+
+  refreshRef.current = async () => applyView(await readLoan());
+
+  useEffect(() => {
+    void refreshRef.current();
+    const timer = setInterval(() => void refreshRef.current(), 4000);
+    return () => clearInterval(timer);
+  }, []);
+
   function updateFarm(key: keyof typeof farm, value: string) {
     setFarm((current) => ({ ...current, [key]: value }));
     setError("");
   }
 
-  function reserve() {
+  async function reserve() {
+    if (link !== "on") {
+      setError("The practice chain is not running. In Terminal, run scripts/chain.sh and refresh this page.");
+      return false;
+    }
     if (!confirmed) {
       setError("Read the $90,000 case, then confirm it. The deposit stays locked until you do.");
       return false;
@@ -122,37 +192,52 @@ export function Demo() {
       setError(`Choose between 1 and ${cap - filled} units still open in that class.`);
       return false;
     }
-    if (tranche === "first") {
-      setYourFirst((value) => value + units);
-      setFilledFirst((value) => value + units);
-    } else {
-      setYourSecond((value) => value + units);
-      setFilledSecond((value) => value + units);
+    setBusy(true);
+    try {
+      await fundUnits(tranche === "first", units, source);
+      await refreshRef.current();
+      setError("");
+      return true;
+    } catch (caught) {
+      setError(explainChainError(caught));
+      return false;
+    } finally {
+      setBusy(false);
     }
-    setError("");
-    return true;
   }
 
-  function fillRest() {
+  async function fillRest() {
     if (yourFirst + yourSecond < 1) {
       setError("Reserve your own units before filling the rest of the loan.");
       return;
     }
-    setFilledFirst(800);
-    setFilledSecond(200);
-    setReleased(true);
-    setCancelled(false);
-    setError("");
+    setBusy(true);
+    try {
+      await fillRemaining();
+      await refreshRef.current();
+      setError("");
+    } catch (caught) {
+      setError(explainChainError(caught));
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function missDeadline() {
+  async function missDeadline() {
     if (released) return;
-    setCancelled(true);
-    setReleased(false);
-    setError("");
+    setBusy(true);
+    try {
+      await passFundingDeadline();
+      await refreshRef.current();
+      setError("");
+    } catch (caught) {
+      setError(explainChainError(caught));
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function addReceipt(amount: number, id: string) {
+  async function addReceipt(amount: number, id: string) {
     const posted = postReceipt({
       due: DUE,
       acceptedSoFar: accepted,
@@ -160,13 +245,47 @@ export function Demo() {
       paymentId: id,
       usedIds: receipts.map((receipt) => receipt.id),
     });
-    if ("error" in posted) {
+    if ("error" in posted && posted.error) {
       setError(posted.error);
       return;
     }
-    setReceipts((current) => [...current, posted]);
-    setReceiptId(`harvest-${receipts.length + 2}`);
-    setError("");
+    setBusy(true);
+    try {
+      await recordReceipt(amount, id);
+      await refreshRef.current();
+      setReceiptId(`harvest-${receipts.length + 2}`);
+      setError("");
+    } catch (caught) {
+      setError(explainChainError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function passDueDate() {
+    setBusy(true);
+    try {
+      await markDueDate();
+      await refreshRef.current();
+      setError("");
+    } catch (caught) {
+      setError(explainChainError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function closeLoan() {
+    setBusy(true);
+    try {
+      await closeAndPay();
+      await refreshRef.current();
+      setError("");
+    } catch (caught) {
+      setError(explainChainError(caught));
+    } finally {
+      setBusy(false);
+    }
   }
 
   const sliderNote = useMemo(() => {
@@ -180,7 +299,13 @@ export function Demo() {
       <div className="banner" role="note">
         <div className="wrap">
           <span>Play money only. This is not a loan offer, a security, or a guarantee.</span>
-          <span>Units cannot be resold in this version.</span>
+          <span>
+            {link === "on"
+              ? `Practice chain connected · ${loanAddress.slice(0, 6)}…${loanAddress.slice(-4)}`
+              : link === "off"
+                ? "Practice chain is offline"
+                : "Checking the practice chain"}
+          </span>
         </div>
       </div>
       <header className="top">
@@ -444,11 +569,14 @@ export function Demo() {
               </button>
               <button
                 className="primary"
+                disabled={busy}
                 onClick={() => {
-                  if (reserve()) setStep(3);
+                  void (async () => {
+                    if (await reserve()) setStep(3);
+                  })();
                 }}
               >
-                Reserve these units
+                {busy ? "Sending…" : "Reserve these units"}
               </button>
             </div>
           </section>
@@ -460,7 +588,7 @@ export function Demo() {
               <h2>Funding</h2>
               <p className="muted">
                 Both classes have to fill. If the deadline arrives first, every deposit is refunded and the farmer owes nothing.
-                Thirty days remain on the demo clock{cancelled ? ", and the deadline has now passed" : ""}.
+                {daysLeft === 0 ? "The funding deadline has passed" : `${daysLeft} days remain`} on the practice chain{cancelled ? ", and this raise was cancelled" : ""}.
               </p>
             </div>
             <Progress label="Paid first · LOAN-0001-SR" filled={filledFirst} cap={800} tone="first" />
@@ -469,17 +597,21 @@ export function Demo() {
               You hold {yourFirst} paid-first and {yourSecond} paid-second units
               {yourFirst + yourSecond > 0 ? `, deposited from ${source === "local" ? "this pool" : "another chain into this pool"}` : ""}.
             </p>
-            {released && <p className="ok">Both classes filled. $100,000 has been released to the farmer. The debt is $108,000.</p>}
+            {released && (
+              <p className="ok">
+                Both classes filled. The contract released {formatUsd(farmerCash)} to the farmer. The debt is $108,000.
+              </p>
+            )}
             {cancelled && <p className="bad">The raise did not fill. Deposits are refunded. The farmer has no debt on this loan.</p>}
             {error && <p className="error">{error}</p>}
             <div className="actions">
               <button className="ghost" onClick={() => setStep(2)}>
                 Back to the slider
               </button>
-              <button className="primary" disabled={released || cancelled || yourFirst + yourSecond < 1} onClick={fillRest}>
-                Fill the remaining units
+              <button className="primary" disabled={busy || released || cancelled || yourFirst + yourSecond < 1} onClick={() => void fillRest()}>
+                {busy ? "Sending…" : "Fill the remaining units"}
               </button>
-              <button className="ghost" disabled={released || cancelled || filledFirst + filledSecond === 0} onClick={missDeadline}>
+              <button className="ghost" disabled={busy || released || cancelled || filledFirst + filledSecond === 0} onClick={() => void missDeadline()}>
                 Let the deadline pass
               </button>
               <button className="gold" disabled={!released} onClick={() => setStep(4)}>
@@ -533,19 +665,19 @@ export function Demo() {
                       </label>
                     </div>
                     <div className="actions">
-                      <button className="primary" onClick={() => addReceipt(whole(receiptAmount), receiptId)}>
-                        Record this receipt
+                      <button className="primary" disabled={busy} onClick={() => void addReceipt(whole(receiptAmount), receiptId)}>
+                        {busy ? "Sending…" : "Record this receipt"}
                       </button>
-                      <button className="ghost" onClick={() => addReceipt(60_000, "receipt-60000")}>
+                      <button className="ghost" disabled={busy} onClick={() => void addReceipt(60_000, "receipt-60000")}>
                         Record $60,000
                       </button>
-                      <button className="ghost" onClick={() => addReceipt(30_000, "receipt-30000")}>
+                      <button className="ghost" disabled={busy} onClick={() => void addReceipt(30_000, "receipt-30000")}>
                         Record $30,000
                       </button>
-                      <button className="ghost" disabled={duePassed} onClick={() => setDuePassed(true)}>
+                      <button className="ghost" disabled={busy || duePassed} onClick={() => void passDueDate()}>
                         Mark the due date as passed
                       </button>
-                      <button className="gold" onClick={() => setClosed(true)}>
+                      <button className="gold" disabled={busy} onClick={() => void closeLoan()}>
                         Close and pay holders
                       </button>
                     </div>
@@ -565,25 +697,8 @@ export function Demo() {
             {error && <p className="error">{error}</p>}
             <Books books={books} />
             <div className="actions">
-              <button
-                className="ghost"
-                onClick={() => {
-                  setStep(0);
-                  setYourFirst(0);
-                  setYourSecond(0);
-                  setFilledFirst(0);
-                  setFilledSecond(0);
-                  setReleased(false);
-                  setCancelled(false);
-                  setDuePassed(false);
-                  setReceipts([]);
-                  setClosed(false);
-                  setConfirmed(false);
-                  setPreview(DUE);
-                  setError("");
-                }}
-              >
-                Start over
+              <button className="ghost" onClick={() => setStep(0)}>
+                Back to the application
               </button>
             </div>
           </section>
@@ -639,9 +754,10 @@ function LossSlider({
   note: string;
   onChange: (value: number) => void;
 }) {
-  const senior = Number(split.firstPool / 1_000_000n);
-  const junior = Number(split.secondPool / 1_000_000n);
-  const owed = Number(split.stillOwed / 1_000_000n);
+  const dollarsOf = (value: bigint | number) => Number((typeof value === "bigint" ? value : BigInt(value)) / 1_000_000n);
+  const senior = dollarsOf(split.firstPool);
+  const junior = dollarsOf(split.secondPool);
+  const owed = dollarsOf(split.stillOwed);
   return (
     <div>
       <label>
