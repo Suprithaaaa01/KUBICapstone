@@ -3,6 +3,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "chain": "node ../scripts/chain.mjs",
+    "demo": "node ../scripts/chain.mjs && next dev",
     "build": "next build",
     "start": "next start",
     "test": "node --test lib/waterfall.test.mjs lib/demo.test.mjs"

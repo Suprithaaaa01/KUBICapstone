@@ -66,10 +66,12 @@ forge test
 
 ## Run the demo
 
-One Terminal window, from the project folder:
+You need Node 18 or newer and Foundry. One Terminal window, from the project folder. This works the same on Windows, macOS and Linux.
 
 ```bash
-bash scripts/demo.sh
+cd contracts && forge install foundry-rs/forge-std && cd ..   # first time only
+npm --prefix web install                                      # first time only
+npm --prefix web run demo
 ```
 
 Open http://localhost:3000 and leave that window open. The top bar starts the practice chain if it is off, and **Start a fresh loan** opens a new $100,000 story after one has already finished. Each screen has one green button for the next step, and that button says what it is doing.

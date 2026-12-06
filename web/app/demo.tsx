@@ -330,7 +330,7 @@ export function Demo() {
   let harvestHint = "Next, record a $60,000 receipt. Paid first takes all of it, because that class is paid before anyone else.";
   let harvestLabel = pending === "r60" ? "Recording the $60,000 receipt…" : "Record the $60,000 receipt";
   let harvestNext: () => void = () => {
-    void addReceipt(60_000, "receipt-60000", "r60");
+    void addReceipt(60_000, receiptId, "r60");
   };
   if (accepted >= 90_000) {
     harvestHint = "The two receipts match one $90,000 harvest: paid first $84,000, paid second $6,000, and $18,000 still owed. Close the loan to pay holders.";
@@ -339,7 +339,7 @@ export function Demo() {
   } else if (accepted > 0) {
     harvestHint = "Record $30,000 next. Together with the first receipt, that is the $90,000 harvest.";
     harvestLabel = pending === "r30" ? "Recording the $30,000 receipt…" : "Record the $30,000 receipt";
-    harvestNext = () => void addReceipt(30_000, "receipt-30000", "r30");
+    harvestNext = () => void addReceipt(30_000, receiptId, "r30");
   }
 
   return (

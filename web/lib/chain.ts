@@ -278,7 +278,7 @@ function clients() {
 
 async function deployment(): Promise<Deployment> {
   const response = await fetch("/addresses.json", { cache: "no-store" });
-  if (!response.ok) throw new Error("Run scripts/chain.sh so the website has a loan address.");
+  if (!response.ok) throw new Error("Run npm run chain in the web folder so the website has a loan address.");
   const body = (await response.json()) as { usdc: Address; loan: Address; id: number };
   return { usdc: body.usdc, loan: body.loan, id: BigInt(body.id) };
 }
@@ -307,7 +307,7 @@ export function explainChainError(error: unknown) {
   if (message.includes("FundingClosed") || message.includes("DeadlinePending")) return "The funding deadline is in the way of that action.";
   if (message.includes("SettleNotAllowed")) return "Only the farmer can close the loan before the due date.";
   if (message.includes("practice chain") || message.includes("Failed to fetch") || message.includes("HTTP request failed")) {
-    return "The practice chain is not running. In Terminal, run scripts/chain.sh and refresh this page.";
+    return "The practice chain is not running. In Terminal, run npm run chain in the web folder and refresh this page.";
   }
   const first = message.split("\n")[0];
   return first.length > 240 ? `${first.slice(0, 240)}…` : first;
