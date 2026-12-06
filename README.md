@@ -4,8 +4,6 @@ Play-money demo for the KUBI capstone. A grower asks for $100,000 to rent land a
 
 The loan is a participation in repayments. A unit is not a deed, not bushels, and not a share of land appreciation.
 
-This repo does not copy the Veritas / ETHGlobal code. That project is only the conceptual reference named in the research notes: [github.com/LegendaryPenguin/EthGlobal26](https://github.com/LegendaryPenguin/EthGlobal26).
-
 ## The demo loan
 
 | | |
