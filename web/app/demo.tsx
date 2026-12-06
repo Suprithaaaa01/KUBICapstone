@@ -82,8 +82,9 @@ export function Demo() {
   const [receiptAmount, setReceiptAmount] = useState("60000");
   const [receiptId, setReceiptId] = useState("harvest-1");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [link, setLink] = useState<"checking" | "on" | "off">("checking");
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState("");
   const [loanAddress, setLoanAddress] = useState("");
   const [fundBy, setFundBy] = useState(0n);
   const [timestamp, setTimestamp] = useState(0n);
@@ -177,33 +178,58 @@ export function Demo() {
     setError("");
   }
 
+  async function run(id: string, work: () => Promise<string>) {
+    setPending(id);
+    setError("");
+    try {
+      setNotice(await work());
+    } catch (caught) {
+      setError(explainChainError(caught));
+    } finally {
+      setPending("");
+    }
+  }
+
+  async function startPractice() {
+    await run(link === "on" ? "fresh" : "chain", async () => {
+      const response = await fetch("/api/practice", { method: "POST" });
+      const body = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(body.error || "The practice chain could not start.");
+      setStep(0);
+      setConfirmed(false);
+      setReceiptId("harvest-1");
+      await refreshRef.current();
+      return "A new $100,000 loan is open. Start with Review the offer.";
+    });
+  }
+
   async function reserve() {
     if (link !== "on") {
-      setError("The practice chain is not running. In Terminal, run scripts/chain.sh and refresh this page.");
-      return false;
+      setError("The practice chain is off. Use Start the practice chain at the top of the page.");
+      return;
     }
     if (!confirmed) {
-      setError("Read the $90,000 case, then confirm it. The deposit stays locked until you do.");
-      return false;
+      setError("Go back to the loss slider and confirm the $90,000 case before depositing.");
+      setStep(2);
+      return;
     }
     const cap = tranche === "first" ? 800 : 200;
     const filled = tranche === "first" ? filledFirst : filledSecond;
-    if (!Number.isInteger(units) || units < 1 || filled + units > cap) {
-      setError(`Choose between 1 and ${cap - filled} units still open in that class.`);
-      return false;
+    const open = cap - filled;
+    const className = tranche === "first" ? "paid-first" : "paid-second";
+    if (open < 1) {
+      setError("That class is already full.");
+      return;
     }
-    setBusy(true);
-    try {
+    if (!Number.isInteger(units) || units < 1 || units > open) {
+      setError(`Choose between 1 and ${open} units still open in that class.`);
+      return;
+    }
+    await run("reserve", async () => {
       await fundUnits(tranche === "first", units, source);
       await refreshRef.current();
-      setError("");
-      return true;
-    } catch (caught) {
-      setError(explainChainError(caught));
-      return false;
-    } finally {
-      setBusy(false);
-    }
+      return `Reserved ${units} ${className} units. ${money(units * 100)} is held until both classes fill.`;
+    });
   }
 
   async function fillRest() {
@@ -211,33 +237,23 @@ export function Demo() {
       setError("Reserve your own units before filling the rest of the loan.");
       return;
     }
-    setBusy(true);
-    try {
+    await run("fill", async () => {
       await fillRemaining();
       await refreshRef.current();
-      setError("");
-    } catch (caught) {
-      setError(explainChainError(caught));
-    } finally {
-      setBusy(false);
-    }
+      return "Both classes are full. The contract released $100,000 to the farmer. Next, record the harvest.";
+    });
   }
 
   async function missDeadline() {
     if (released) return;
-    setBusy(true);
-    try {
+    await run("deadline", async () => {
       await passFundingDeadline();
       await refreshRef.current();
-      setError("");
-    } catch (caught) {
-      setError(explainChainError(caught));
-    } finally {
-      setBusy(false);
-    }
+      return "The deadline passed before the loan filled. Deposits were refunded and the farmer owes nothing.";
+    });
   }
 
-  async function addReceipt(amount: number, id: string) {
+  async function addReceipt(amount: number, id: string, pendingId: string) {
     const posted = postReceipt({
       due: DUE,
       acceptedSoFar: accepted,
@@ -249,43 +265,32 @@ export function Demo() {
       setError(posted.error);
       return;
     }
-    setBusy(true);
-    try {
+    await run(pendingId, async () => {
       await recordReceipt(amount, id);
-      await refreshRef.current();
-      setReceiptId(`harvest-${receipts.length + 2}`);
-      setError("");
-    } catch (caught) {
-      setError(explainChainError(caught));
-    } finally {
-      setBusy(false);
-    }
+      const view = await refreshRef.current();
+      setReceiptId(`harvest-${(view?.receipts.length ?? receipts.length) + 1}`);
+      const got = view ? Number(view.repaid / 1_000_000n) : accepted + amount;
+      return `Recorded ${money(amount)}. The contract has accepted ${money(got)} so far.`;
+    });
   }
 
   async function passDueDate() {
-    setBusy(true);
-    try {
+    await run("due", async () => {
       await markDueDate();
       await refreshRef.current();
-      setError("");
-    } catch (caught) {
-      setError(explainChainError(caught));
-    } finally {
-      setBusy(false);
-    }
+      return "The due date has passed. The loan stays open until someone closes it and pays holders.";
+    });
   }
 
   async function closeLoan() {
-    setBusy(true);
-    try {
+    await run("close", async () => {
       await closeAndPay();
-      await refreshRef.current();
-      setError("");
-    } catch (caught) {
-      setError(explainChainError(caught));
-    } finally {
-      setBusy(false);
-    }
+      const view = await refreshRef.current();
+      const paid = view
+        ? formatUsd(yourAllocation(view.yourFirst, view.yourSecond, splitCollected(TERMS, view.repaid)))
+        : "";
+      return `The loan is closed. Holders were paid once. Your units received ${paid}. Anything still short of $108,000 remains owed.`;
+    });
   }
 
   const sliderNote = useMemo(() => {
@@ -293,6 +298,49 @@ export function Demo() {
     const junior = formatUsd(previewSplit.secondPerUnit);
     return `At ${money(preview)}, paid first receives ${senior} per unit (${formatReturn(previewSplit.firstPerUnit)}) and paid second receives ${junior} per unit (${formatReturn(previewSplit.secondPerUnit)}). The amount agreed stays ${money(DUE)}.`;
   }, [preview, previewSplit]);
+
+  const className = tranche === "first" ? "paid-first" : "paid-second";
+  const heldUnits = yourFirst + yourSecond;
+  let fundingHint = `Next, reserve ${typedUnits} ${className} units. That deposits ${money(typedUnits * 100)} and holds it until both classes fill.`;
+  let fundingLabel = pending === "reserve" ? `Reserving ${typedUnits} ${className} units…` : `Reserve ${typedUnits} ${className} units`;
+  let fundingNext: () => void = () => {
+    void reserve();
+  };
+  if (cancelled) {
+    fundingHint = "This raise was refunded. Open a fresh loan to walk through the story again.";
+    fundingLabel = pending === "fresh" ? "Opening a fresh loan…" : "Start a fresh loan";
+    fundingNext = () => void startPractice();
+  } else if (released) {
+    fundingHint = "Both classes are full and the farmer has the $100,000. Harvest receipts are the next step.";
+    fundingLabel = "Enter harvest receipts";
+    fundingNext = () => {
+      setError("");
+      setStep(4);
+    };
+  } else if (heldUnits > 0) {
+    fundingHint = "Your units are reserved. Filling the rest sends $100,000 to the farmer. If the deadline wins first, everyone is refunded.";
+    fundingLabel = pending === "fill" ? "Filling the rest of the loan…" : "Fill the remaining units";
+    fundingNext = () => void fillRest();
+  } else if (!confirmed) {
+    fundingHint = "Confirm the $90,000 case on the loss slider before any deposit.";
+    fundingLabel = "Back to the loss slider";
+    fundingNext = () => setStep(2);
+  }
+
+  let harvestHint = "Next, record a $60,000 receipt. Paid first takes all of it, because that class is paid before anyone else.";
+  let harvestLabel = pending === "r60" ? "Recording the $60,000 receipt…" : "Record the $60,000 receipt";
+  let harvestNext: () => void = () => {
+    void addReceipt(60_000, "receipt-60000", "r60");
+  };
+  if (accepted >= 90_000) {
+    harvestHint = "The two receipts match one $90,000 harvest: paid first $84,000, paid second $6,000, and $18,000 still owed. Close the loan to pay holders.";
+    harvestLabel = pending === "close" ? "Closing the loan and paying your units…" : "Close and pay holders";
+    harvestNext = () => void closeLoan();
+  } else if (accepted > 0) {
+    harvestHint = "Record $30,000 next. Together with the first receipt, that is the $90,000 harvest.";
+    harvestLabel = pending === "r30" ? "Recording the $30,000 receipt…" : "Record the $30,000 receipt";
+    harvestNext = () => void addReceipt(30_000, "receipt-30000", "r30");
+  }
 
   return (
     <>
@@ -305,6 +353,15 @@ export function Demo() {
               : link === "off"
                 ? "Practice chain is offline"
                 : "Checking the practice chain"}
+            {link !== "checking" && (
+              <button type="button" disabled={pending !== ""} onClick={() => void startPractice()}>
+                {pending === "chain" || pending === "fresh"
+                  ? "Opening a fresh loan…"
+                  : link === "on"
+                    ? "Start a fresh loan"
+                    : "Start the practice chain"}
+              </button>
+            )}
           </span>
         </div>
       </div>
@@ -335,6 +392,18 @@ export function Demo() {
         ))}
       </nav>
       <main className="wrap" style={{ paddingBottom: 48 }}>
+        {notice && <p className="ok">{notice}</p>}
+        {link === "off" && (
+          <p className="warn">
+            The practice chain is not running, so the buttons cannot move money yet. Start it from the bar at the top. The
+            dollars stay on this computer.
+          </p>
+        )}
+        {link === "on" && (closed || cancelled) && step < 4 && (
+          <p className="warn">
+            This loan is already finished. Use <strong>Start a fresh loan</strong> in the top bar before you demo it again.
+          </p>
+        )}
         {step === 0 && (
           <section className="card">
             <h2>Farmer application</h2>
@@ -562,6 +631,7 @@ export function Demo() {
                 loses 70%. These are play-money units, they cannot be resold, and nobody has guaranteed them.
               </span>
             </label>
+            <p className="next-hint">This page only previews the split. The deposit happens on the next page, after you confirm the $90,000 case.</p>
             {error && <p className="error">{error}</p>}
             <div className="actions">
               <button className="ghost" onClick={() => setStep(1)}>
@@ -569,14 +639,16 @@ export function Demo() {
               </button>
               <button
                 className="primary"
-                disabled={busy}
                 onClick={() => {
-                  void (async () => {
-                    if (await reserve()) setStep(3);
-                  })();
+                  if (!confirmed) {
+                    setError("Check the box after you look at the $90,000 case. Then you can continue.");
+                    return;
+                  }
+                  setError("");
+                  setStep(3);
                 }}
               >
-                {busy ? "Sending…" : "Reserve these units"}
+                Continue to funding
               </button>
             </div>
           </section>
@@ -587,7 +659,7 @@ export function Demo() {
             <div>
               <h2>Funding</h2>
               <p className="muted">
-                Both classes have to fill. If the deadline arrives first, every deposit is refunded and the farmer owes nothing.
+                Both classes have to fill. If the deadline arrives first, every deposit is refunded and the farmer owes nothing.{" "}
                 {daysLeft === 0 ? "The funding deadline has passed" : `${daysLeft} days remain`} on the practice chain{cancelled ? ", and this raise was cancelled" : ""}.
               </p>
             </div>
@@ -603,21 +675,23 @@ export function Demo() {
               </p>
             )}
             {cancelled && <p className="bad">The raise did not fill. Deposits are refunded. The farmer has no debt on this loan.</p>}
+            <p className="next-hint">{fundingHint}</p>
             {error && <p className="error">{error}</p>}
             <div className="actions">
               <button className="ghost" onClick={() => setStep(2)}>
                 Back to the slider
               </button>
-              <button className="primary" disabled={busy || released || cancelled || yourFirst + yourSecond < 1} onClick={() => void fillRest()}>
-                {busy ? "Sending…" : "Fill the remaining units"}
-              </button>
-              <button className="ghost" disabled={busy || released || cancelled || filledFirst + filledSecond === 0} onClick={() => void missDeadline()}>
-                Let the deadline pass
-              </button>
-              <button className="gold" disabled={!released} onClick={() => setStep(4)}>
-                Enter harvest receipts
+              <button className="primary" disabled={pending !== ""} onClick={fundingNext}>
+                {fundingLabel}
               </button>
             </div>
+            {!released && !cancelled && filledFirst + filledSecond > 0 && (
+              <div className="actions">
+                <button className="ghost" disabled={pending !== ""} onClick={() => void missDeadline()}>
+                  {pending === "deadline" ? "Passing the deadline and refunding deposits…" : "Let the deadline pass instead"}
+                </button>
+              </div>
+            )}
             <Books books={books} />
           </section>
         )}
@@ -654,6 +728,12 @@ export function Demo() {
                 </p>
                 {!closed && (
                   <div className="fields">
+                    <p className="next-hint">{harvestHint}</p>
+                    <div className="actions">
+                      <button className="primary" disabled={pending !== ""} onClick={harvestNext}>
+                        {harvestLabel}
+                      </button>
+                    </div>
                     <div className="two">
                       <label>
                         Receipt amount
@@ -665,20 +745,16 @@ export function Demo() {
                       </label>
                     </div>
                     <div className="actions">
-                      <button className="primary" disabled={busy} onClick={() => void addReceipt(whole(receiptAmount), receiptId)}>
-                        {busy ? "Sending…" : "Record this receipt"}
+                      <button className="ghost" disabled={pending !== ""} onClick={() => void addReceipt(whole(receiptAmount), receiptId, "custom")}>
+                        {pending === "custom" ? `Recording the ${money(whole(receiptAmount) || 0)} receipt…` : "Record a different receipt"}
                       </button>
-                      <button className="ghost" disabled={busy} onClick={() => void addReceipt(60_000, "receipt-60000")}>
-                        Record $60,000
-                      </button>
-                      <button className="ghost" disabled={busy} onClick={() => void addReceipt(30_000, "receipt-30000")}>
-                        Record $30,000
-                      </button>
-                      <button className="ghost" disabled={busy || duePassed} onClick={() => void passDueDate()}>
-                        Mark the due date as passed
-                      </button>
-                      <button className="gold" disabled={busy} onClick={() => void closeLoan()}>
-                        Close and pay holders
+                      {accepted > 0 && accepted < 90_000 && (
+                        <button className="ghost" disabled={pending !== ""} onClick={() => void closeLoan()}>
+                          {pending === "close" ? "Closing the loan and paying your units…" : "Close now with what has arrived"}
+                        </button>
+                      )}
+                      <button className="ghost" disabled={pending !== "" || duePassed} onClick={() => void passDueDate()}>
+                        {pending === "due" ? "Marking the due date as passed…" : duePassed ? "Due date has passed" : "Mark the due date as passed"}
                       </button>
                     </div>
                     <p className="tiny">
@@ -687,9 +763,16 @@ export function Demo() {
                   </div>
                 )}
                 {closed && (
-                  <p className="ok">
-                    Closed. Your units were paid {formatUsd(yourAllocation(yourFirst, yourSecond, liveSplit))}. The unpaid part of {money(DUE)} is still owed, and nothing was seized to cover it.
-                  </p>
+                  <>
+                    <p className="ok">
+                      Closed. Your units were paid {formatUsd(yourAllocation(yourFirst, yourSecond, liveSplit))}. The unpaid part of {money(DUE)} is still owed, and nothing was seized to cover it.
+                    </p>
+                    <div className="actions">
+                      <button className="primary" disabled={pending !== ""} onClick={() => void startPractice()}>
+                        {pending === "fresh" ? "Opening a fresh loan…" : "Start a fresh loan"}
+                      </button>
+                    </div>
+                  </>
                 )}
                 <ReceiptTable receipts={receipts} />
               </>

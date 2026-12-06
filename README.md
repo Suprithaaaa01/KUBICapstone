@@ -64,25 +64,16 @@ forge install foundry-rs/forge-std
 forge test
 ```
 
-## Run the demo on the practice chain
+## Run the demo
 
-Two Terminal windows.
-
-```bash
-cd /Users/vivekanandchakravadhanula/KUBICapstone
-export PATH="$HOME/.local/node/bin:$HOME/.foundry/bin:$PATH"
-bash scripts/chain.sh
-```
-
-That starts a local chain and deploys the loan. Leave it running. Then:
+One Terminal window, from the project folder:
 
 ```bash
-cd /Users/vivekanandchakravadhanula/KUBICapstone/web
-npm install
-npm test
-npm run dev
+bash scripts/demo.sh
 ```
 
-Open the local URL. The top bar should say the practice chain is connected. Walk through: review the offer, move the slider to $90,000, confirm, reserve units, fill both classes, record $60,000 and then $30,000, then close. Those buttons send transactions. Paid first should show $105 per unit, paid second $30, and $18,000 still outstanding.
+Open http://localhost:3000 and leave that window open. The top bar starts the practice chain if it is off, and **Start a fresh loan** opens a new $100,000 story after one has already finished. Each screen has one green button for the next step, and that button says what it is doing.
 
-The keys in the website are the public practice-chain keys. They are play money on your computer. Restarting the chain wipes the loan; run `scripts/chain.sh` again and refresh the page.
+Walk through: review the offer, move the slider to $90,000, confirm, continue, reserve units, fill both classes, record $60,000 and then $30,000, then close. Paid first should show $105 per unit, paid second $30, and $18,000 still outstanding.
+
+The keys in the website are the public practice-chain keys. They are play money on this computer.
