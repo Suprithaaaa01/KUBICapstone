@@ -4,7 +4,8 @@ import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "@fontsource/ibm-plex-mono/600.css";
 import "./globals.css";
-import { SiteFooter, SiteHeader } from "./site-chrome";
+import { SiteFooter } from "./site-chrome";
+import { SiteHeader } from "./site-header";
 
 export const metadata: Metadata = {
   title: "Community farm loans",

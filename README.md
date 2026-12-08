@@ -74,7 +74,7 @@ npm --prefix web install                                      # first time only
 npm --prefix web run demo
 ```
 
-Open http://localhost:3000 and leave that window open. The top bar starts the practice chain if it is off, and **Start a fresh loan** opens a new $100,000 story after one has already finished. Each screen has one green button for the next step, and that button says what it is doing.
+Open http://localhost:3000 for the homepage and http://localhost:3000/demo for the walkthrough. Leave that window open. The top bar starts the practice chain if it is off, and **Start a fresh loan** opens a new $100,000 story after one has already finished. Each screen has one orange button for the next step, and that button says what it is doing.
 
 Walk through: review the offer, move the slider to $90,000, confirm, continue, reserve units, fill both classes, record $60,000 and then $30,000, then close. Paid first should show $105 per unit, paid second $30, and $18,000 still outstanding.
 

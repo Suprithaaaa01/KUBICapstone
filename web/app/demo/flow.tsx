@@ -346,7 +346,6 @@ export function Demo() {
     <>
       <div className="banner" role="note">
         <div className="wrap">
-          <span>Play money only. This is not a loan offer, a security, or a guarantee.</span>
           <span>
             {link === "on"
               ? `Practice chain connected · ${loanAddress.slice(0, 6)}…${loanAddress.slice(-4)}`
@@ -367,13 +366,8 @@ export function Demo() {
       </div>
       <header className="top">
         <div className="wrap">
-          <p className="kicker">KUBI capstone · loan participation, not land</p>
-          <h1>A grower needs $100,000 before planting.</h1>
-          <p className="lede">
-            The community funds one loan in $100 pieces. The grower keeps the land and the equipment.
-            Lenders choose who is paid first. When harvest money arrives, the split follows the rule everyone saw
-            before depositing.
-          </p>
+          <h1>Walk through one loan</h1>
+          <p className="muted">Five steps, from application to payout. Each screen has one button for the next step.</p>
         </div>
       </header>
       <nav className="wrap steps" aria-label="Demo steps">
