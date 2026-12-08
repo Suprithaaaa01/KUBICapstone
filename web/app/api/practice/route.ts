@@ -22,6 +22,8 @@ async function openLoan() {
 }
 
 export async function POST() {
+  // This starts processes on the host. It is for local use only.
+  if (process.env.VERCEL) return new Response(null, { status: 404 });
   try {
     inflight ??= openLoan().finally(() => {
       inflight = null;

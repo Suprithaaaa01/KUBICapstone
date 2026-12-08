@@ -9,6 +9,7 @@ import {
   markDueDate,
   passFundingDeadline,
   readLoan,
+  startFreshLoan,
   recordReceipt,
   type LoanView,
 } from "../../lib/chain";
@@ -192,9 +193,7 @@ export function Demo() {
 
   async function startPractice() {
     await run(link === "on" ? "fresh" : "chain", async () => {
-      const response = await fetch("/api/practice", { method: "POST" });
-      const body = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(body.error || "The practice chain could not start.");
+      await startFreshLoan();
       setStep(0);
       setConfirmed(false);
       setReceiptId("harvest-1");

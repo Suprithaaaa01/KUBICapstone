@@ -7,6 +7,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { writeContractsJson } from "./contracts-json.mjs";
 
 const run = promisify(execFile);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -81,6 +82,7 @@ async function deploy() {
 try {
   await ensureChain();
   const payload = await deploy();
+  writeContractsJson();
   await mkdir(path.join(root, "web", "public"), { recursive: true });
   await writeFile(path.join(root, "web", "public", "addresses.json"), JSON.stringify(payload, null, 2) + "\n");
   // The website reads this last line.

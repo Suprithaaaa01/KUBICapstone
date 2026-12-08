@@ -1,6 +1,7 @@
 import {
   createPublicClient,
   createWalletClient,
+  custom,
   defineChain,
   http,
   keccak256,
@@ -268,15 +269,34 @@ function endpoint() {
   return `${window.location.origin}/rpc`;
 }
 
+// The hosted site has no server chain, so each visitor gets one in their browser. See next.config.mjs.
+const inBrowser = process.env.NEXT_PUBLIC_BROWSER_CHAIN === "1";
+
+let browserChain: Promise<import("./browser-chain.mjs").BrowserChain> | null = null;
+
+function newBrowserChain() {
+  browserChain = import("./browser-chain.mjs").then((module) => module.createBrowserChain());
+  return browserChain;
+}
+
+function browser() {
+  return browserChain ?? newBrowserChain();
+}
+
 function clients() {
-  const transport = http(endpoint());
+  const transport = inBrowser
+    ? custom({ request: async (args) => (await browser()).request(args) }, { retryCount: 0 })
+    : http(endpoint());
   return {
     publicClient: createPublicClient({ chain: anvil, transport }),
-    wallet: (account: typeof investor) => createWalletClient({ account, chain: anvil, transport }),
+    // The browser chain does not check signatures, so it takes the address only.
+    wallet: (account: typeof investor) =>
+      createWalletClient({ account: inBrowser ? account.address : account, chain: anvil, transport }),
   };
 }
 
 async function deployment(): Promise<Deployment> {
+  if (inBrowser) return (await browser()).deployment;
   const response = await fetch("/addresses.json", { cache: "no-store" });
   if (!response.ok) throw new Error("Run npm run chain in the web folder so the website has a loan address.");
   const body = (await response.json()) as { usdc: Address; loan: Address; id: number };
@@ -443,6 +463,16 @@ export async function readLoan(): Promise<LoanView | null> {
   }
 }
 
+export async function startFreshLoan() {
+  if (inBrowser) {
+    await newBrowserChain();
+    return;
+  }
+  const response = await fetch("/api/practice", { method: "POST" });
+  const body = (await response.json()) as { error?: string };
+  if (!response.ok) throw new Error(body.error || "The practice chain could not start.");
+}
+
 export async function fundUnits(paidFirst: boolean, units: number, source: string) {
   const place = await deployment();
   return send(investor, place.usdc, place.loan, "fund", [place.id, paidFirst, BigInt(units), source]);
@@ -459,6 +489,10 @@ export async function fillRemaining() {
 }
 
 async function rpc(method: string, params: unknown[]) {
+  if (inBrowser) {
+    await (await browser()).request({ method, params });
+    return;
+  }
   const response = await fetch(endpoint(), {
     method: "POST",
     headers: { "content-type": "application/json" },

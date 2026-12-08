@@ -79,3 +79,11 @@ Open http://localhost:3000 for the homepage and http://localhost:3000/demo for t
 Walk through: review the offer, move the slider to $90,000, confirm, continue, reserve units, fill both classes, record $60,000 and then $30,000, then close. Paid first should show $105 per unit, paid second $30, and $18,000 still outstanding.
 
 The keys in the website are the public practice-chain keys. They are play money on this computer.
+
+## The hosted demo
+
+A Vercel build has no Anvil. It runs the same compiled contracts on a JavaScript EVM inside each visitor's browser (`web/lib/browser-chain.mjs`). A page reload starts a new loan.
+
+`npm --prefix web run chain` writes the compiled contracts to `web/lib/contracts.json`. After you change a contract, run it and commit that file.
+
+To try the hosted behavior locally, set `BROWSER_CHAIN=1` before you build or start the website.
