@@ -8,7 +8,7 @@ import { SiteFooter } from "./site-chrome";
 import { SiteHeader } from "./site-header";
 
 export const metadata: Metadata = {
-  title: "Community farm loans",
+  title: "Root Capital",
   description: "Play-money demo of a one-year harvest loan funded in $100 units.",
 };
 

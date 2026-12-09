@@ -46,7 +46,7 @@ export function SiteHeader() {
               <i />
               <i />
             </span>
-            Community farm loans
+            Root Capital
           </Link>
           <span className="pill">Play money</span>
         </div>

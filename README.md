@@ -1,4 +1,4 @@
-# Community farm loans
+# Root Capital
 
 Play-money demo for the KUBI capstone. A grower asks for $100,000 to rent land and buy seed. The community funds that one loan in $100 units. The grower keeps the land and the equipment. Lenders choose who is paid first. After harvest, one set of receipts is split with the rule they saw before they deposited.
 
