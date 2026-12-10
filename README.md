@@ -80,6 +80,32 @@ Walk through: review the offer, move the slider to $90,000, confirm, continue, r
 
 The keys in the website are the public practice-chain keys. They are play money on this computer.
 
+## Arc testnet
+
+Arc is Circle's chain. USDC pays for gas, so there is no second token. The testnet loan is the same 800 and 200 unit loan at 1/10,000 scale: units of $0.01, $10 borrowed, $10.80 owed. The faucet cannot give $100,000.
+
+| | |
+|---|---|
+| Chain id | 5042002 |
+| RPC | https://rpc.testnet.arc.io |
+| Explorer | https://explorer.testnet.arc.io |
+| USDC (6 decimals) | 0x3600000000000000000000000000000000000000 |
+| Faucet | https://faucet.circle.com (choose Arc Testnet) |
+
+Run the whole loan on Arc testnet, from the project folder:
+
+```bash
+npm --prefix web run arc -- wallet   # makes a throwaway test key and prints its address
+# Get test USDC for that address at the faucet, about $11 or more.
+npm --prefix web run arc             # deploys, funds, repays, closes and claims, then checks the books
+```
+
+The script prints an explorer link for every step. It deploys a new contract on each run. The test key is saved in `~/.arc-testnet-key`, outside the project. It works on Arc testnet only. Never use a key that holds real money.
+
+A full run on Arc testnet: https://explorer.testnet.arc.io/address/0x5f3d9c35512ab9b687b607f2d231e6589eb54ca5
+
+Stock Foundry also works. `contracts/script/DeployArc.s.sol` deploys the same loan on its own. Arc's Foundry fork is not needed.
+
 ## The hosted demo
 
 A Vercel build has no Anvil. It runs the same compiled contracts on a JavaScript EVM inside each visitor's browser (`web/lib/browser-chain.mjs`). A page reload starts a new loan.

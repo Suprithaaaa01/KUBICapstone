@@ -5,9 +5,10 @@
     "dev": "next dev",
     "chain": "node ../scripts/chain.mjs",
     "demo": "node ../scripts/chain.mjs && next dev",
+    "arc": "node scripts/arc.mjs",
     "build": "next build",
     "start": "next start",
-    "test": "node --test lib/waterfall.test.mjs lib/demo.test.mjs lib/browser-chain.test.mjs"
+    "test": "node --test lib/waterfall.test.mjs lib/demo.test.mjs lib/browser-chain.test.mjs scripts/arc-lifecycle.test.mjs"
   },
   "dependencies": {
     "@ethereumjs/common": "^10.1.3",
