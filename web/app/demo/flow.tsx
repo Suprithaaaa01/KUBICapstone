@@ -332,11 +332,14 @@ export function Demo() {
     void addReceipt(60_000, receiptId, "r60");
   };
   if (accepted >= 90_000) {
-    harvestHint = "The two receipts match one $90,000 harvest: paid first $84,000, paid second $6,000, and $18,000 still owed. Close the investment to pay holders.";
+    harvestHint = `The contract has accepted ${money(accepted)}: paid first ${formatUsd(liveSplit.firstPool)}, paid second ${formatUsd(liveSplit.secondPool)}, and ${formatUsd(liveSplit.stillOwed)} still owed. Close the investment to pay holders.`;
     harvestLabel = pending === "close" ? "Closing the investment and paying your units…" : "Close and pay holders";
     harvestNext = () => void closeLoan();
   } else if (accepted > 0) {
-    harvestHint = "Record $30,000 next. Together with the first receipt, that is the $90,000 harvest.";
+    harvestHint =
+      accepted === 60_000
+        ? "Record $30,000 next. Together with the first receipt, that is the $90,000 harvest."
+        : `The contract has accepted ${money(accepted)} so far: paid first ${formatUsd(liveSplit.firstPool)}, paid second ${formatUsd(liveSplit.secondPool)}, and ${formatUsd(liveSplit.stillOwed)} still owed. Record $30,000 more, or close now with what has arrived.`;
     harvestLabel = pending === "r30" ? "Recording the $30,000 receipt…" : "Record the $30,000 receipt";
     harvestNext = () => void addReceipt(30_000, receiptId, "r30");
   }
@@ -758,7 +761,10 @@ export function Demo() {
                 {closed && (
                   <>
                     <p className="ok">
-                      Closed. Your units were paid {formatUsd(yourAllocation(yourFirst, yourSecond, liveSplit))}. The unpaid part of {money(DUE)} is still owed, and nothing was seized to cover it.
+                      Closed. Your units were paid {formatUsd(yourAllocation(yourFirst, yourSecond, liveSplit))}.{" "}
+                      {liveSplit.stillOwed > 0n
+                        ? `The unpaid part of ${money(DUE)} is still owed, and nothing was seized to cover it.`
+                        : `The farmer repaid the full ${money(DUE)}.`}
                     </p>
                     <div className="actions">
                       <button className="primary" disabled={pending !== ""} onClick={() => void startPractice()}>
