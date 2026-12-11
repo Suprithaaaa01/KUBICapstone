@@ -323,9 +323,9 @@ export function explainChainError(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   if (message.includes("DuplicatePayment")) return "That payment id was already used. A duplicate receipt cannot pay twice.";
   if (message.includes("TooManyUnits")) return "That class does not have room for that many units.";
-  if (message.includes("WrongPhase")) return "The loan is not at the stage that action needs.";
+  if (message.includes("WrongPhase")) return "The investment is not at the stage that action needs.";
   if (message.includes("FundingClosed") || message.includes("DeadlinePending")) return "The funding deadline is in the way of that action.";
-  if (message.includes("SettleNotAllowed")) return "Only the farmer can close the loan before the due date.";
+  if (message.includes("SettleNotAllowed")) return "Only the farmer can close the investment before the due date.";
   if (message.includes("practice chain") || message.includes("Failed to fetch") || message.includes("HTTP request failed")) {
     return "The practice chain is not running. In Terminal, run npm run chain in the web folder and refresh this page.";
   }

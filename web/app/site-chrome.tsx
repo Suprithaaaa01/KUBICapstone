@@ -5,7 +5,7 @@ export function SiteFooter() {
     <footer className="site-footer">
       <div className="wrap">
         <p>
-          Play money only. This is not a loan offer, a security, or a guarantee. Units cannot be resold. Published
+          Play money only. This is not an investment offer, a security, or a guarantee. Units cannot be resold. Published
           rates are context, not a quote for any farm.
         </p>
         <p>

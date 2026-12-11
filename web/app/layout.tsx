@@ -9,7 +9,7 @@ import { SiteHeader } from "./site-header";
 
 export const metadata: Metadata = {
   title: "Root Capital",
-  description: "Play-money demo of a one-year harvest loan funded in $100 units.",
+  description: "Play-money demo of a one-year harvest investment funded in $100 units.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

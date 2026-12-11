@@ -198,7 +198,7 @@ export function Demo() {
       setConfirmed(false);
       setReceiptId("harvest-1");
       await refreshRef.current();
-      return "A new $100,000 loan is open. Start with Review the offer.";
+      return "A new $100,000 investment is open. Start with Review the offer.";
     });
   }
 
@@ -233,7 +233,7 @@ export function Demo() {
 
   async function fillRest() {
     if (yourFirst + yourSecond < 1) {
-      setError("Reserve your own units before filling the rest of the loan.");
+      setError("Reserve your own units before filling the rest of the investment.");
       return;
     }
     await run("fill", async () => {
@@ -248,7 +248,7 @@ export function Demo() {
     await run("deadline", async () => {
       await passFundingDeadline();
       await refreshRef.current();
-      return "The deadline passed before the loan filled. Deposits were refunded and the farmer owes nothing.";
+      return "The deadline passed before the investment filled. Deposits were refunded and the farmer owes nothing.";
     });
   }
 
@@ -277,7 +277,7 @@ export function Demo() {
     await run("due", async () => {
       await markDueDate();
       await refreshRef.current();
-      return "The due date has passed. The loan stays open until someone closes it and pays holders.";
+      return "The due date has passed. The investment stays open until someone closes it and pays holders.";
     });
   }
 
@@ -288,7 +288,7 @@ export function Demo() {
       const paid = view
         ? formatUsd(yourAllocation(view.yourFirst, view.yourSecond, splitCollected(TERMS, view.repaid)))
         : "";
-      return `The loan is closed. Holders were paid once. Your units received ${paid}. Anything still short of $108,000 remains owed.`;
+      return `The investment is closed. Holders were paid once. Your units received ${paid}. Anything still short of $108,000 remains owed.`;
     });
   }
 
@@ -306,8 +306,8 @@ export function Demo() {
     void reserve();
   };
   if (cancelled) {
-    fundingHint = "This raise was refunded. Open a fresh loan to walk through the story again.";
-    fundingLabel = pending === "fresh" ? "Opening a fresh loan…" : "Start a fresh loan";
+    fundingHint = "This raise was refunded. Open a fresh investment to walk through the story again.";
+    fundingLabel = pending === "fresh" ? "Opening a fresh investment…" : "Start a fresh investment";
     fundingNext = () => void startPractice();
   } else if (released) {
     fundingHint = "Both classes are full and the farmer has the $100,000. Harvest receipts are the next step.";
@@ -318,7 +318,7 @@ export function Demo() {
     };
   } else if (heldUnits > 0) {
     fundingHint = "Your units are reserved. Filling the rest sends $100,000 to the farmer. If the deadline wins first, everyone is refunded.";
-    fundingLabel = pending === "fill" ? "Filling the rest of the loan…" : "Fill the remaining units";
+    fundingLabel = pending === "fill" ? "Filling the rest of the investment…" : "Fill the remaining units";
     fundingNext = () => void fillRest();
   } else if (!confirmed) {
     fundingHint = "Confirm the $90,000 case on the loss slider before any deposit.";
@@ -332,8 +332,8 @@ export function Demo() {
     void addReceipt(60_000, receiptId, "r60");
   };
   if (accepted >= 90_000) {
-    harvestHint = "The two receipts match one $90,000 harvest: paid first $84,000, paid second $6,000, and $18,000 still owed. Close the loan to pay holders.";
-    harvestLabel = pending === "close" ? "Closing the loan and paying your units…" : "Close and pay holders";
+    harvestHint = "The two receipts match one $90,000 harvest: paid first $84,000, paid second $6,000, and $18,000 still owed. Close the investment to pay holders.";
+    harvestLabel = pending === "close" ? "Closing the investment and paying your units…" : "Close and pay holders";
     harvestNext = () => void closeLoan();
   } else if (accepted > 0) {
     harvestHint = "Record $30,000 next. Together with the first receipt, that is the $90,000 harvest.";
@@ -354,9 +354,9 @@ export function Demo() {
             {link !== "checking" && (
               <button type="button" disabled={pending !== ""} onClick={() => void startPractice()}>
                 {pending === "chain" || pending === "fresh"
-                  ? "Opening a fresh loan…"
+                  ? "Opening a fresh investment…"
                   : link === "on"
-                    ? "Start a fresh loan"
+                    ? "Start a fresh investment"
                     : "Start the practice chain"}
               </button>
             )}
@@ -365,7 +365,7 @@ export function Demo() {
       </div>
       <header className="top">
         <div className="wrap">
-          <h1>Walk through one loan</h1>
+          <h1>Walk through one investment</h1>
           <p className="muted">Five steps, from application to payout. Each screen has one button for the next step.</p>
         </div>
       </header>
@@ -394,14 +394,14 @@ export function Demo() {
         )}
         {link === "on" && (closed || cancelled) && step < 4 && (
           <p className="warn">
-            This loan is already finished. Use <strong>Start a fresh loan</strong> in the top bar before you demo it again.
+            This investment is already finished. Use <strong>Start a fresh investment</strong> in the top bar before you demo it again.
           </p>
         )}
         {step === 0 && (
           <section className="card">
             <h2>Farmer application</h2>
             <p className="muted">
-              Identity papers and farm documents stay off this screen. The demo loan is the $100,000 case: one year,
+              Identity papers and farm documents stay off this screen. The demo investment is the $100,000 case: one year,
               one payment, 8% simple, no fees.
             </p>
             <div className="fields">
@@ -667,7 +667,7 @@ export function Demo() {
                 Both classes filled. The contract released {formatUsd(farmerCash)} to the farmer. The debt is $108,000.
               </p>
             )}
-            {cancelled && <p className="bad">The raise did not fill. Deposits are refunded. The farmer has no debt on this loan.</p>}
+            {cancelled && <p className="bad">The raise did not fill. Deposits are refunded. The farmer has no debt on this investment.</p>}
             <p className="next-hint">{fundingHint}</p>
             {error && <p className="error">{error}</p>}
             <div className="actions">
@@ -697,8 +697,8 @@ export function Demo() {
                 Status: <strong>{status}</strong>. Agreed repayment stays <strong className="num">{money(DUE)}</strong>.
               </p>
             </div>
-            {!released && !cancelled && <p>The loan has not funded, so there is nothing to collect and nothing is owed.</p>}
-            {cancelled && <p className="bad">Investors were refunded. Outstanding debt on this loan is $0.</p>}
+            {!released && !cancelled && <p>The investment has not funded, so there is nothing to collect and nothing is owed.</p>}
+            {cancelled && <p className="bad">Investors were refunded. Outstanding debt on this investment is $0.</p>}
             {released && (
               <>
                 <div className="figures">
@@ -743,7 +743,7 @@ export function Demo() {
                       </button>
                       {accepted > 0 && accepted < 90_000 && (
                         <button className="ghost" disabled={pending !== ""} onClick={() => void closeLoan()}>
-                          {pending === "close" ? "Closing the loan and paying your units…" : "Close now with what has arrived"}
+                          {pending === "close" ? "Closing the investment and paying your units…" : "Close now with what has arrived"}
                         </button>
                       )}
                       <button className="ghost" disabled={pending !== "" || duePassed} onClick={() => void passDueDate()}>
@@ -762,7 +762,7 @@ export function Demo() {
                     </p>
                     <div className="actions">
                       <button className="primary" disabled={pending !== ""} onClick={() => void startPractice()}>
-                        {pending === "fresh" ? "Opening a fresh loan…" : "Start a fresh loan"}
+                        {pending === "fresh" ? "Opening a fresh investment…" : "Start a fresh investment"}
                       </button>
                     </div>
                   </>

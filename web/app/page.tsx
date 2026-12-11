@@ -19,7 +19,7 @@ export default function Page() {
           <div>
             <h1>A grower needs $100,000 before planting.</h1>
             <p>
-              A community funds one loan in $100 pieces. Each pixel here is one piece. Drag how much the farmer pays
+              A community funds one investment in $100 pieces. Each pixel here is one piece. Drag how much the farmer pays
               back and watch who gets paid first, and who takes the loss.
             </p>
             <div className="hero-actions">
